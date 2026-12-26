@@ -1,0 +1,13 @@
+[Unit]
+Description=Raspberry Pi Home Lab Control Center (power-ON-only web UI, port 3000)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/lab_web
+ExecStart=/usr/bin/python3 %h/lab_web/server.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
