@@ -155,7 +155,7 @@ async function refresh(manual){
   const hasSens=(ir.temps&&ir.temps.length)||(ir.power&&ir.power.length)||(ir.fans&&ir.fans.length);
   $('s-at').textContent=hasSens?('iRMC '+(d.power=='on'?'active':'standby')+' telemetry'):'unavailable';
   $('sens-wrap').innerHTML=hasSens
-   ?'<div class="grid">'+sTable('Voltages &amp; Power',ir.power)+sTable('Temperatures',ir.temps)+'</div><div style="margin-top:12px">'+sTable('Fans',ir.fans)+'</div>'
+   ?'<div class="grid">'+sTable('Voltages & Power',ir.power)+sTable('Temperatures',ir.temps)+'</div><div style="margin-top:12px">'+sTable('Fans',ir.fans)+'</div>'
    :'<span class="note">(iRMC not energized yet)</span>';
   const pi=d.plug_info||{};const st=pi.state||'UNKNOWN';const isOn=st=='ON';
   $('plug-name').textContent=pi.name||'ANTELA-BIG-UPS';
