@@ -1,0 +1,16 @@
+# Secrets & local configuration
+config.env
+.env
+
+# Runtime logs & metrics
+tasks.log
+metrics.jsonl
+
+# Backups & local test scripts
+*.bak
+test_ro.py
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
