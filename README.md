@@ -10,6 +10,22 @@
 
 ---
 
+## Screenshots
+
+### Power Control, Antela Smart Plug & Live iRMC Host Sensors
+![Power Control and iRMC Host Sensors](screenshots/power-control-and-irmc-sensors.jpg)
+
+### ESXi Health Overview & 12-Hour Performance Dashboard (CPU / Mem / Net / Disk)
+![ESXi Health and 12-Hour Dashboard](screenshots/esxi-health-and-12h-dashboard.jpg)
+
+### ESXi Health Checks, Datastores, Disks, Network & Hardware Sensors
+![ESXi Checks, Datastores, Disks and Sensors](screenshots/esxi-checks-datastores-hardware.jpg)
+
+### Virtual Machines — Safe Multi-Select Power-On
+![Virtual Machines Power On](screenshots/virtual-machines-power-on.png)
+
+---
+
 ## Why This Project?
 
 Running a home lab or small bare-metal ESXi server remotely means you want:
@@ -139,15 +155,19 @@ All endpoints require HTTP Basic Auth. Mutating `POST` endpoints require the cor
 
 ---
 
-## Author & Commercial Support
+## Author & Commercial Support — Napnux
 
 Created by **abuzabdi** — **Napnux**
 
-- **Company**: Napnux — Software Development & Infrastructure Engineering Company based in **Latin America**
-- **Specialties**: VMware / ESXi, Kubernetes, Linux Support, ERPNext, and Jira Development
-- **Contact / Email**: [info@napnux.com](mailto:info@napnux.com)
+**Napnux** is a software development and infrastructure engineering company based in **Latin America**. We offer **commercial support, custom development, and consulting** to clients interested in adopting, extending, or operating this solution and related enterprise stacks:
 
-Need custom infrastructure automation, VMware/Kubernetes consulting, Linux support, ERPNext implementation, or Jira development? Reach out at **info@napnux.com**.
+- **VMware / ESXi** administration, automation & health monitoring
+- **Kubernetes** deployment, hardening & operations
+- **Linux Support** (Debian/Ubuntu/RHEL/Raspberry Pi automation & hardening)
+- **ERPNext** implementation, customization & integrations
+- **Jira Development** (custom workflows, plugins & automation)
+
+📩 **Interested in professional support or custom features?** Contact us at **[info@napnux.com](mailto:info@napnux.com)**.
 
 ---
 
