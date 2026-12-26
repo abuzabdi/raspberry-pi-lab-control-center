@@ -1,0 +1,311 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Raspberry Pi Home Lab Control Center</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px Arial,Helvetica,sans-serif;background:#0b0c0e;color:#e2e6ea}
+#top{background:#000;color:#fff;padding:0 16px;height:54px;display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid #e60012;position:sticky;top:0;z-index:10}
+#top b{font-size:22px;letter-spacing:1px}#top b span{color:#e60012}
+#tabs{background:#16181d;padding:0 16px;display:flex;gap:2px;border-bottom:1px solid #2b2f38;position:sticky;top:54px;z-index:10}
+#tabs a{color:#b5bcc4;padding:9px 18px;cursor:pointer;font-size:13px;border-right:1px solid #262a33}
+#tabs a:hover{background:#232730;color:#fff}#tabs a.act{background:#0b0c0e;color:#fff;font-weight:bold;border-top:2px solid #e60012}
+#wrap{max-width:1100px;margin:18px auto;padding:0 12px 250px}
+.tab{display:none}.tab.act{display:block}
+.box{background:#14161b;border:1px solid #2c303a;margin-bottom:16px}
+.box h3{margin:0;padding:7px 12px;background:linear-gradient(#1f222a,#171920);border-bottom:1px solid #2c303a;color:#f0f3f6;font-size:13px;display:flex;justify-content:space-between}
+.box h3 small{font-weight:normal;color:#9aa2ad}
+.box .c{padding:12px}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1px solid #242832;text-align:left}
+.kv th{width:200px;color:#9aa2ad;font-weight:normal}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.led{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;margin-right:6px;background:#666;border:1px solid #444}
+.on,.ok{background:#2eb82e}.off,.info{background:#6e7681}.bad,.fail{background:#e60012}.warn{background:#f0a800}
+button{background:linear-gradient(#2c313c,#1e222a);color:#e8ecf0;border:1px solid #444b5a;padding:7px 18px;font-size:13px;cursor:pointer;border-radius:2px;margin-right:6px}
+button:hover:not(:disabled){background:linear-gradient(#353b48,#252a34)}
+button.p{background:linear-gradient(#ee3a3a,#b80010);color:#fff;border-color:#800}
+button.p:hover:not(:disabled){background:linear-gradient(#ff4747,#c70012)}
+button.g{background:linear-gradient(#38c138,#1e8e1e);color:#fff;border-color:#156915}
+button.g:disabled{opacity:.85}
+button:disabled{opacity:.45;cursor:not-allowed}
+input{background:#0e1014;color:#e2e6ea;border:1px solid #3a404d;border-radius:2px}
+pre{margin:0;font:12px monospace;background:#08090b;color:#9f9;padding:8px;min-height:40px;white-space:pre-wrap;border:1px solid #242832}
+.bar{height:14px;background:#1e222a;border:1px solid #3a404d;position:relative;min-width:120px}
+.bar i{display:block;height:100%;background:#2eb82e}.bar i.warn{background:#f0a800}.bar i.fail{background:#e60012}
+.err{background:#2d1216;border:1px solid #e60012;color:#ffb3ba;padding:8px;margin-bottom:12px;display:none}
+.note{color:#9aa2ad;margin-left:6px}
+.state-on{color:#3bd63b;font-weight:bold}.state-off{color:#8d96a0}
+tr.sel{background:#1f2d3d}
+#tasks{position:fixed;left:0;right:0;bottom:0;height:230px;background:#111318;border-top:3px solid #e60012;box-shadow:0 -2px 10px rgba(0,0,0,.6);display:flex;flex-direction:column;z-index:9}
+#tasks.min{height:30px}
+#thead{background:linear-gradient(#1f222a,#171920);color:#f0f3f6;padding:6px 12px;font-weight:bold;border-bottom:1px solid #2c303a;display:flex;justify-content:space-between;cursor:pointer;flex:none}
+#tbody{overflow:auto;flex:1}
+#tbody table{font-size:12px}#tbody th{background:#1a1d24;position:sticky;top:0;color:#b5bcc4;font-weight:bold;width:auto}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid #5ca0ff;border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-right:4px}
+@keyframes s{to{transform:rotate(360deg)}}
+.r-completed{color:#3bd63b}.r-failed{color:#ff5c5c}.r-running{color:#5ca0ff}.r-queued{color:#9aa2ad}
+.chart-wrap{background:#0e1014;border:1px solid #242832;padding:8px}
+.chart-wrap canvas{width:100%;height:165px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;font-size:11px;color:#b5bcc4}
+.legend i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:4px}
+</style></head><body>
+<div id="top"><b><span>Raspberry Pi</span> Home Lab Control Center</b><div>PRIMERGY TX2550 M4 &nbsp;|&nbsp; <span id="clk"></span></div></div>
+<div id="tabs"><a data-t="power" class="act">Power Control</a><a data-t="health">ESXi Health</a><a data-t="vms">Virtual Machines</a></div>
+<div id="wrap">
+
+<!-- ============ POWER ============ -->
+<div class="tab act" id="t-power">
+<div class="box"><h3>System Status <small id="p-at"></small></h3><div class="c"><table class="kv">
+<tr><th>System Power</th><td><span class="led" id="led"></span><b id="pw">...</b></td></tr>
+<tr><th>iRMC Address</th><td>192.168.1.11</td></tr></table>
+<div style="margin-top:10px">
+<button onclick="refresh(true)">Refresh</button>
+<button class="p" id="btn" disabled onclick="hostOn()">Power On Host</button>
+<button disabled title="Disabled in this console">Power Off</button>
+<span class="note">Energizes plug if needed, then sends chassis power on. Shutdown is intentionally disabled.</span>
+</div></div></div>
+<div class="box"><h3>Antela Smart Plug (Big UPS) <small id="plug-ip">192.168.1.227</small></h3><div class="c"><table class="kv">
+<tr><th>Plug Name</th><td id="plug-name">ANTELA-BIG-UPS</td></tr>
+<tr><th>Plug State</th><td><span class="led" id="pled"></span><b id="pstate">...</b></td></tr>
+<tr><th>Voltage</th><td id="pvolt">...</td></tr>
+<tr><th>Power Draw</th><td id="pwatt">...</td></tr></table>
+<div style="margin-top:10px">
+<button class="p" id="pbtn" disabled onclick="plugOn()">Power On Antela Plug</button>
+<button disabled title="Disabled in this console">Power Off</button>
+<button onclick="refresh(true)">Refresh</button>
+<span class="note" id="pnote">Red = OFF (click to power on), Green = ON. Power off is disabled.</span>
+</div></div></div>
+<div class="box"><h3>iRMC Host Sensors <small id="s-at"></small></h3><div class="c" id="sens-wrap"><span class="note">(iRMC not energized yet)</span></div></div>
+</div>
+
+<!-- ============ HEALTH ============ -->
+<div class="tab" id="t-health">
+<div class="err" id="h-err"></div>
+<div class="box"><h3>ESXi Health Check <small id="h-at"></small></h3><div class="c">
+<button onclick="loadHealth(true)">Refresh</button>
+<button class="p" id="mmbtn" disabled onclick="exitMM()">Exit Maintenance Mode</button>
+<span style="margin-left:10px">Overall: <span class="led" id="h-led"></span><b id="h-ov">...</b></span>
+<span class="note" id="h-mm"></span></div></div>
+<div class="grid">
+<div class="box"><h3>Host</h3><div class="c"><table class="kv" id="h-host"></table></div></div>
+<div class="box"><h3>Resources</h3><div class="c"><table class="kv" id="h-res"></table></div></div>
+</div>
+<div class="box"><h3>Basic CPU / Mem / Net / Disk <small id="m-at">last 12 hours (1m sampling)</small></h3><div class="c">
+<div class="grid">
+<div class="chart-wrap"><div style="margin-bottom:4px;font-weight:bold">CPU Basic</div><canvas id="c-cpu" width="500" height="165"></canvas><div class="legend" id="l-cpu"></div></div>
+<div class="chart-wrap"><div style="margin-bottom:4px;font-weight:bold">Memory Basic</div><canvas id="c-mem" width="500" height="165"></canvas><div class="legend" id="l-mem"></div></div>
+<div class="chart-wrap"><div style="margin-bottom:4px;font-weight:bold">Network Traffic Basic</div><canvas id="c-net" width="500" height="165"></canvas><div class="legend" id="l-net"></div></div>
+<div class="chart-wrap"><div style="margin-bottom:4px;font-weight:bold">Disk Space Used Basic</div><canvas id="c-disk" width="500" height="165"></canvas><div class="legend" id="l-disk"></div></div>
+</div></div></div>
+<div class="box"><h3>Health Checks</h3><div class="c"><table id="h-checks"></table></div></div>
+<div class="grid">
+<div class="box"><h3>Datastores</h3><div class="c"><table id="h-ds"></table></div></div>
+<div class="box"><h3>Disks &amp; Network</h3><div class="c"><table id="h-disk"></table><br><table id="h-nic"></table></div></div>
+</div>
+<div class="box"><h3>Hardware Sensors (via ESXi IPMI)</h3><div class="c"><table id="h-sens"></table></div></div>
+</div>
+
+<!-- ============ VMs ============ -->
+<div class="tab" id="t-vms">
+<div class="err" id="v-err"></div>
+<div class="box"><h3>Virtual Machines <small id="v-at"></small></h3><div class="c">
+<button class="p" id="vbtn" disabled onclick="vmOn()">Power On Selected</button>
+<button disabled title="Disabled in this console">Power Off</button>
+<button disabled title="Disabled in this console">Suspend</button>
+<button onclick="loadVMs()">Refresh</button>
+<input id="vfilter" placeholder="Search" oninput="renderVMs()" style="float:right;padding:5px">
+<div style="clear:both;margin:8px 0 0"></div>
+<table id="vtable"></table>
+<div class="note" style="margin:8px 0 0">Only powered-off / suspended VMs can be selected (suspended = resume). vCLS system VMs are hidden. Power off / suspend are disabled.</div>
+</div></div>
+</div>
+</div>
+
+<!-- ============ TASK BAR ============ -->
+<div id="tasks"><div id="thead" onclick="tasks.classList.toggle('min')"><span>Recent Tasks &nbsp;<span id="tstat" style="font-weight:normal"></span></span><span>&#9660;</span></div>
+<div id="tbody"><table><thead><tr><th>Task</th><th>Target</th><th>Initiator</th><th>Queued</th><th>Started</th><th>Result</th><th>Completed</th></tr></thead><tbody id="trows"></tbody></table></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tab='power',vms=[],selected=new Set(),lastDone=new Set(),hostPower='';
+async function api(p,opt){const r=await fetch(p,opt);if(!r.ok)throw new Error(r.status);return r.json()}
+async function post(p,confirm,body){return api(p,{method:'POST',headers:{'X-Confirm':confirm,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+
+document.querySelectorAll('#tabs a').forEach(a=>a.onclick=()=>{
+ document.querySelectorAll('#tabs a,.tab').forEach(e=>e.classList.remove('act'));
+ a.classList.add('act');tab=a.dataset.t;$('t-'+tab).classList.add('act');refreshTab()});
+function refreshTab(){if(tab=='health')loadHealth();if(tab=='vms')loadVMs()}
+
+/* ---- power tab ---- */
+const stMap={unreachable:['bad','iRMC Not Energized'],off:['warn','iRMC Energized, Host Power OFF'],on:['on','iRMC Energized, Host Power ON'],unknown:['warn','iRMC Energized, Host State Unknown']};
+function sTable(title,rows){
+ if(!rows||!rows.length)return '';
+ const body=rows.map(x=>{const ok=x.st=='ok',ns=x.st=='ns';
+  return '<tr style="'+(ns?'color:#888':'')+'"><td><span class="led '+(ok?'ok':ns?'off':'fail')+'" style="width:10px;height:10px"></span>'+esc(x.name)+'</td><td>'+esc(x.val)+'</td><td style="width:50px">'+esc(x.st)+'</td></tr>'}).join('');
+ return '<div class="box" style="margin:0"><h3>'+esc(title)+' <small>'+rows.filter(x=>x.st=='ok').length+'/'+rows.length+' active</small></h3><div class="c" style="padding:6px"><table>'+body+'</table></div></div>';
+}
+async function refresh(manual){
+ if(manual)$('p-at').textContent='refreshing...';
+ try{const d=await api('/api/status');hostPower=d.power;
+  const sm=stMap[d.power]||['bad',d.power.toUpperCase()];
+  $('led').className='led '+sm[0];$('pw').textContent=sm[1];
+  $('clk').textContent=d.time;$('p-at').textContent='updated '+(d.at||'');
+  $('btn').disabled=d.power!='off'&&d.power!='unreachable';
+  const ir=d.irmc_sensors||{};
+  const hasSens=(ir.temps&&ir.temps.length)||(ir.power&&ir.power.length)||(ir.fans&&ir.fans.length);
+  $('s-at').textContent=hasSens?('iRMC '+(d.power=='on'?'active':'standby')+' telemetry'):'unavailable';
+  $('sens-wrap').innerHTML=hasSens
+   ?'<div class="grid">'+sTable('Voltages &amp; Power',ir.power)+sTable('Temperatures',ir.temps)+'</div><div style="margin-top:12px">'+sTable('Fans',ir.fans)+'</div>'
+   :'<span class="note">(iRMC not energized yet)</span>';
+  const pi=d.plug_info||{};const st=pi.state||'UNKNOWN';const isOn=st=='ON';
+  $('plug-name').textContent=pi.name||'ANTELA-BIG-UPS';
+  $('plug-ip').textContent=pi.ip||'192.168.1.227';
+  $('pstate').textContent=st;
+  $('pled').className='led '+(isOn?'on':st=='OFF'?'bad':'warn');
+  $('pvolt').textContent=pi.voltage||'n/a';
+  $('pwatt').textContent=pi.power||'n/a';
+  const pb=$('pbtn');
+  pb.className=isOn?'g':'p';
+  pb.textContent=isOn?'Antela Plug: ON':'Power On Antela Plug';
+  pb.disabled=isOn;
+  if(manual)loadTasks();
+ }catch(e){$('pw').textContent='SERVER ERROR';$('p-at').textContent='refresh failed'}
+}
+async function hostOn(){
+ if(!confirm('Power ON the ESXi host (PRIMERGY TX2550 M4)?'))return;
+ $('btn').disabled=true;await post('/api/poweron','POWER-ON');loadTasks();
+}
+async function plugOn(){
+ if(!confirm('Power ON the Antela Smart Plug (ANTELA-BIG-UPS)?'))return;
+ $('pbtn').disabled=true;await post('/api/plug/poweron','PLUG-POWER-ON');loadTasks();
+}
+
+/* ---- health tab ---- */
+function kv(rows){return rows.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+r[1]+'</td></tr>').join('')}
+function bar(p,lvl){return '<div class="bar"><i class="'+(lvl||'')+'" style="width:'+Math.min(100,p)+'%"></i></div>'}
+async function loadHealth(force){
+ if(tab!='health'&&!force)return;
+ try{const d=await api('/api/esxi/health');
+  $('h-at').textContent='updated '+(d.at||'');
+  const e=$('h-err');e.style.display=d.reachable?'none':'block';e.textContent=d.error||'';
+  $('h-led').className='led '+d.overall;$('h-ov').textContent=({ok:'HEALTHY',warn:'WARNING',fail:'CRITICAL'})[d.overall];
+  const t=$('h-checks');t.innerHTML=(d.checks||[]).map(c=>'<tr><td style="width:24px"><span class="led '+c.level+'"></span></td><td>'+esc(c.name)+'</td><td>'+esc(c.detail)+'</td></tr>').join('');
+  if(!d.reachable){$('mmbtn').disabled=true;return}
+  $('mmbtn').disabled=d.maintenance!='Enabled';
+  $('h-mm').textContent='Maintenance mode: '+d.maintenance;
+  $('h-host').innerHTML=kv([['Hostname',esc(d.hostname)],['Version',esc(d.version)],['Uptime',esc(d.uptime)],['Connection',esc(d.connection)],
+   ['Maintenance mode',d.maintenance=='Enabled'?'<b style="color:#ff5c5c">Enabled</b>':'Disabled'],['CPU',esc(d.cpu_model)+' ('+d.cores+' cores / '+d.threads+' threads)']]);
+  $('h-res').innerHTML=kv([['CPU usage',d.cpu_used_mhz.toFixed(0)+' / '+d.cpu_total_mhz.toFixed(0)+' MHz ('+d.cpu_pct+'%)'+bar(d.cpu_pct,d.cpu_pct>85?'warn':'')],
+   ['Memory usage',(d.mem_used_mb/1024).toFixed(1)+' / '+(d.mem_total_mb/1024).toFixed(1)+' GB ('+d.mem_pct+'%)'+bar(d.mem_pct,d.mem_pct>90?'warn':'')]]);
+  $('h-ds').innerHTML='<tr><th>Name</th><th>Type</th><th>Used</th></tr>'+d.datastores.map(x=>'<tr><td>'+esc(x.name.length>24?x.name.slice(0,22)+'…':x.name)+'</td><td>'+esc(x.type)+'</td><td>'+x.used_pct+'% of '+x.size_gb+' GB'+bar(x.used_pct,x.used_pct>95?'fail':x.used_pct>85?'warn':'')+'</td></tr>').join('');
+  $('h-disk').innerHTML='<tr><th>Disk</th><th>Model</th><th>Status</th></tr>'+d.disks.map(x=>'<tr><td>'+esc(x.name||x.id)+'</td><td>'+esc(x.model)+(x.ssd=='true'?' (SSD)':'')+'</td><td>'+esc(x.status)+'</td></tr>').join('');
+  $('h-nic').innerHTML='<tr><th>NIC</th><th>Link</th><th>Speed</th><th>MAC</th></tr>'+d.nics.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="led '+(x.link=='Up'?'ok':'warn')+'"></span>'+esc(x.link)+'</td><td>'+esc(x.speed)+' Mbps</td><td>'+esc(x.mac)+'</td></tr>').join('');
+  $('h-sens').innerHTML='<tr><th>Sensor</th><th>Reading</th><th>Sensor</th><th>Reading</th></tr>'+(()=>{const s=d.sensors,h=Math.ceil(s.length/2);let o='';
+   for(let i=0;i<h;i++){const a=s[i],b=s[i+h];o+='<tr><td>'+esc(a.name)+'</td><td>'+a.value+' '+a.unit+'</td>'+(b?'<td>'+esc(b.name)+'</td><td>'+b.value+' '+b.unit+'</td>':'<td></td><td></td>')+'</tr>'}return o})();
+  }catch(e){$('h-err').style.display='block';$('h-err').textContent='Web server error: '+e.message}
+ loadMetrics();
+}
+function drawChart(id,pts,now,ymin,ymax,yfmt,series,zeroLine){
+ const cv=$(id);if(!cv)return;
+ const W=cv.width,H=cv.height,ctx=cv.getContext('2d'),L=52,R=10,T=8,B=22,pw=W-L-R,ph=H-T-B;
+ ctx.clearRect(0,0,W,H);
+ const t0=now-43200,span=43200;
+ ctx.strokeStyle='#232732';ctx.fillStyle='#8d96a0';ctx.font='10px Arial';ctx.lineWidth=1;
+ for(let i=0;i<=4;i++){
+  const y=T+ph*(1-i/4),v=ymin+(ymax-ymin)*(i/4);
+  ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(W-R,y);ctx.stroke();
+  ctx.textAlign='right';ctx.fillText(yfmt(v),L-5,y+3);
+ }
+ if(zeroLine&&ymin<0&&ymax>0){
+  const zy=T+ph*(1-(0-ymin)/(ymax-ymin));
+  ctx.strokeStyle='#3a404d';ctx.beginPath();ctx.moveTo(L,zy);ctx.lineTo(W-R,zy);ctx.stroke();ctx.strokeStyle='#232732';
+ }
+ ctx.textAlign='center';
+ for(let i=0;i<=6;i++){
+  const ts=t0+span*(i/6),x=L+pw*(i/6),dt=new Date(ts*1000);
+  ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();
+  ctx.fillText(String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0'),x,H-6);
+ }
+ const xy=(ts,v)=>[L+pw*Math.max(0,Math.min(1,(ts-t0)/span)), T+ph*(1-Math.max(0,Math.min(1,(v-ymin)/(ymax-ymin||1))))];
+ series.forEach(s=>{
+  ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=1.8;
+  let prev=null;
+  ctx.beginPath();
+  pts.forEach(p=>{
+   const val=s.val(p);if(val==null)return;
+   const [x,y]=xy(p.ts,val);
+   if(prev==null||p.ts-prev>300)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   prev=p.ts;
+  });
+  ctx.stroke();
+  pts.forEach((p,idx)=>{
+   const val=s.val(p);if(val==null)return;
+   const prevOk=idx>0&&pts[idx-1].ts>=p.ts-300,nextOk=idx<pts.length-1&&pts[idx+1].ts<=p.ts+300;
+   if(!prevOk&&!nextOk){const [x,y]=xy(p.ts,val);ctx.fillRect(x-2,y-2,4,4)}
+  });
+ });
+}
+async function loadMetrics(){
+ try{const m=await api('/api/esxi/metrics');const pts=m.points||[],now=m.now||(Date.now()/1000),last=pts[pts.length-1];
+  $('m-at').textContent='last 12 hours ('+pts.length+' sample'+(pts.length==1?'':'s')+')';
+  drawChart('c-cpu',pts,now,0,100,v=>v.toFixed(0)+'%',[{color:'#eab839',val:p=>p.cpu}]);
+  $('l-cpu').innerHTML='<span><i style="background:#eab839"></i>CPU Used: '+(last?last.cpu+'%':'n/a')+'</span>';
+  const memMax=last&&last.mem_total?Math.ceil(last.mem_total/10)*10:200;
+  drawChart('c-mem',pts,now,0,memMax,v=>v.toFixed(0)+' GiB',[{color:'#eab839',val:p=>p.mem_used},{color:'#73bf69',val:p=>p.mem_total}]);
+  $('l-mem').innerHTML='<span><i style="background:#eab839"></i>Used: '+(last?last.mem_used+' GiB':'n/a')+'</span><span><i style="background:#73bf69"></i>Total: '+(last?last.mem_total+' GiB':'n/a')+'</span>';
+  let netMax=100;pts.forEach(p=>{netMax=Math.max(netMax,p.rx_kbps||0,p.tx_kbps||0)});
+  netMax=Math.ceil(netMax/50)*50;
+  drawChart('c-net',pts,now,-netMax,netMax,v=>v.toFixed(0)+' kB/s',[{color:'#73bf69',val:p=>p.rx_kbps},{color:'#5794f2',val:p=>-(p.tx_kbps||0)}],true);
+  $('l-net').innerHTML='<span><i style="background:#73bf69"></i>Rx vmnic0: '+(last?last.rx_kbps+' kB/s':'n/a')+'</span><span><i style="background:#5794f2"></i>Tx vmnic0: '+(last?last.tx_kbps+' kB/s':'n/a')+'</span>';
+  const dsNames=[...new Set(pts.flatMap(p=>Object.keys(p.ds||{})))].sort();
+  const dsCols=['#eab839','#73bf69','#5794f2','#ff780a'];
+  drawChart('c-disk',pts,now,0,100,v=>v.toFixed(0)+'%',dsNames.map((n,i)=>({color:dsCols[i%dsCols.length],val:p=>(p.ds||{})[n]})));
+  $('l-disk').innerHTML=dsNames.map((n,i)=>'<span><i style="background:'+dsCols[i%dsCols.length]+'"></i>'+esc(n)+': '+(last&&last.ds&&last.ds[n]!=null?last.ds[n]+'%':'n/a')+'</span>').join('')||'<span>no datastore samples yet</span>';
+ }catch(e){}
+}
+async function exitMM(){
+ if(!confirm('Exit maintenance mode on ESXi 192.168.1.10?'))return;
+ $('mmbtn').disabled=true;await post('/api/esxi/exit-maintenance','EXIT-MAINTENANCE');loadTasks();
+}
+
+/* ---- VMs tab ---- */
+async function loadVMs(){
+ if(tab!='vms')return;
+ try{const d=await api('/api/esxi/vms');const e=$('v-err');e.style.display=d.reachable?'none':'block';e.textContent=d.error||'';
+  if(d.reachable){vms=d.vms.filter(v=>!v.system);$('v-at').textContent='updated '+d.at;
+   selected=new Set([...selected].filter(i=>vms.some(v=>v.id==i&&(v.state=='Powered off'||v.state=='Suspended'))));renderVMs()}
+ }catch(e){$('v-err').style.display='block';$('v-err').textContent='Web server error: '+e.message}
+}
+function renderVMs(){
+ const f=$('vfilter').value.toLowerCase();
+ $('vtable').innerHTML='<tr><th style="width:26px"></th><th>Virtual machine</th><th>State</th><th>Guest OS</th><th>Datastore</th><th>Compat.</th></tr>'+
+  vms.filter(v=>v.name.toLowerCase().includes(f)).map(v=>{const off=v.state=='Powered off'||v.state=='Suspended';
+   return '<tr class="'+(selected.has(v.id)?'sel':'')+'"><td><input type="checkbox" '+(off?'':'disabled ')+(selected.has(v.id)?'checked ':'')+'onchange="tog(\''+esc(v.id)+'\',this.checked)"></td><td>'+esc(v.name)+'</td><td class="'+(off?'state-off':'state-on')+'">'+esc(v.state)+'</td><td>'+esc(v.guest)+'</td><td>'+esc(v.datastore)+'</td><td>'+esc(v.version)+'</td></tr>'}).join('');
+ $('vbtn').disabled=selected.size==0;
+}
+function tog(id,on){on?selected.add(id):selected.delete(id);renderVMs()}
+async function vmOn(){
+ const names=vms.filter(v=>selected.has(v.id)).map(v=>v.name);
+ if(!names.length||!confirm('Power ON these VMs (one after another)?\n\n'+names.join('\n')))return;
+ $('vbtn').disabled=true;
+ try{const r=await post('/api/vm/poweron','VM-POWER-ON',{ids:[...selected]});if(!r.ok)alert(r.msg)}catch(e){alert('Request failed: '+e.message)}
+ selected.clear();loadTasks();loadVMs();
+}
+
+/* ---- task bar ---- */
+async function loadTasks(){
+ try{const d=await api('/api/tasks');
+  $('tstat').innerHTML=d.busy?'<span class="spin"></span>'+d.busy+' task(s) in progress':'<span style="color:#3bd63b">&#10003;</span> Idle';
+  let changed=false;
+  $('trows').innerHTML=d.tasks.map(t=>{
+   if((t.status=='completed'||t.status=='failed')&&!lastDone.has(t.id)){if(lastDone.size||true)changed=true;lastDone.add(t.id)}
+   const r={queued:'Queued',running:'<span class="spin"></span>Running…',completed:'&#10004; Completed successfully',failed:'&#10008; Failed'}[t.status];
+   return '<tr title="'+esc(t.detail)+'"><td>'+esc(t.name)+'</td><td>'+esc(t.target)+'</td><td>'+esc(t.initiator)+'</td><td>'+t.queued+'</td><td>'+t.started+'</td><td class="r-'+t.status+'">'+r+(t.detail?' <span style="color:#9aa2ad">— '+esc(t.detail)+'</span>':'')+'</td><td>'+t.completed+'</td></tr>'}).join('')||'<tr><td colspan="7" style="color:#9aa2ad">No tasks yet</td></tr>';
+  if(changed){refresh();if(tab=='health')loadHealth();if(tab=='vms')loadVMs()}
+ }catch(e){}
+}
+refresh();loadTasks();
+{const a=document.querySelector('#tabs a[data-t="'+location.hash.slice(1)+'"]');if(a)a.click()}
+setInterval(refresh,5000);setInterval(loadTasks,2000);
+setInterval(()=>{if(tab=='health')loadHealth();if(tab=='vms')loadVMs()},12000);
+</script></body></html>
